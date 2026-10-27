@@ -126,6 +126,7 @@ set (CUDA_TARGET_ARCH "sm_60" CACHE STRING "CUDA GPU architecture (e.g. sm_50)")
 set (CUDA_PTX_MIN_VERSION "60" CACHE STRING "Minimum PTX ISA version for LLVM output (e.g. 65 for 6.5)")
 option (OSL_ENABLE_AMDGPU "Embed AMDGPU device shadeops (needs USE_LLVM_BITCODE and the ROCm device libraries)" OFF)
 option (OSL_TEST_AMDGPU_RUN "Also run the tests that render on an AMD GPU (needs OSL_ENABLE_AMDGPU and a local AMD GPU)" OFF)
+option (OSL_USE_HART "Add the HART device-storage marker to AMDGPU artifacts on request (needs OSL_ENABLE_AMDGPU and the HART SDK headers)" OFF)
 set (OSL_HIP_TARGET_ARCHS "gfx1100;gfx1201" CACHE STRING
      "AMDGPU architectures to build device shadeops for")
 set (ROCM_PATH "$ENV{ROCM_PATH}" CACHE PATH
