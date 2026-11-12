@@ -113,13 +113,11 @@ osl_allocate_weighted_closure_component(OpaqueExecContextPtr oec, int id,
     return comp;
 }
 
-// The two closure-printing shadeops below are host-only. They use
-// std::ostringstream and call print_closure(), which is never compiled to
-// bitcode. They carry no OSL_HOSTDEVICE, so a device compile already omits
-// them. Excluding them explicitly keeps the embedded bitcode free of the
-// exception-handling metadata that <sstream> drags in, which on Windows
-// references PE-only symbols (__ImageBase, ??_7type_info@@6B@) that neither
-// the JIT nor any device target can resolve.
+// These two shadeops are host-only: they use std::ostringstream and call
+// print_closure(), which is never compiled to bitcode. Keep them out of the
+// embedded bitcode; the JIT calls the copies exported from liboslexec. On
+// Windows, std::ostringstream would also bring in type information that
+// refers to symbols the JIT cannot resolve.
 #ifndef OSL_COMPILING_TO_BITCODE
 
 // Deprecated, remove when conversion from ustring to ustringhash is finished
