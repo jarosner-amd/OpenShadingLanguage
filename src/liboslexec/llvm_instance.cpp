@@ -244,8 +244,10 @@ fused_function_name(const ShaderGroup& group)
 {
     int nlayers          = group.nlayers();
     ShaderInstance* inst = group[nlayers - 1];
+    bool use_optix       = inst->shadingsys().use_optix();
+    const char* prefix   = use_optix ? "__direct_callable__" : "";
 
-    return fmtformat("__direct_callable__fused_{}_name_{}", group.name(),
+    return fmtformat("{}fused_{}_name_{}", prefix, group.name(),
                      inst->layername());
 }
 
