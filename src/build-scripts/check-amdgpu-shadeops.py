@@ -47,8 +47,20 @@ def main():
     problems = []
 
     triple = re.search(r'^target triple = "([^"]*)"', text, re.M)
-    if not triple or triple.group(1) != "amdgcn-amd-amdhsa":
-        problems.append("target triple is not amdgcn-amd-amdhsa")
+    # LLVM 24 names the arch "amdgpu" and adds the GPU model: "12.01" for
+    # gfx1201, "9.0a" for gfx90a, "9.4" for gfx9-4-generic.
+    generic = re.fullmatch(r"gfx(\d+)((?:-\d+)?)-generic", arch)
+    if generic:
+        sub = generic.group(1) + generic.group(2).replace("-", ".")
+    elif re.fullmatch(r"gfx[0-9a-f]{3,4}", arch):
+        sub = arch[3:-2] + "." + arch[-2:]
+    else:
+        sub = ""
+    expected = ("amdgcn-amd-amdhsa", "amdgpu" + sub + "-amd-amdhsa")
+    if not triple or triple.group(1) not in expected:
+        problems.append("target triple is "
+                        + (triple.group(1) if triple else "missing")
+                        + ", expected " + " or ".join(expected))
 
     flag = re.search(r'"amdhsa_code_object_version", i32 (\d+)', text)
     if not flag or flag.group(1) != str(int(cov) * 100):
