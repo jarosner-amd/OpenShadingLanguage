@@ -380,8 +380,14 @@ public:
 // New pass manager adapter
 template<int WidthT>
 class NewPreventBitMasksFromBeingLiveinsToBasicBlocks final
+#if OSL_LLVM_VERSION >= 240
+    // LLVM 24 split PassInfoMixin; this pass must always run.
+    : public llvm::RequiredPassInfoMixin<
+          NewPreventBitMasksFromBeingLiveinsToBasicBlocks<WidthT>> {
+#else
     : public llvm::PassInfoMixin<
           NewPreventBitMasksFromBeingLiveinsToBasicBlocks<WidthT>> {
+#endif
     PreventBitMasksFromBeingLiveinsToBasicBlocks<WidthT> m_pass;
 
 public:

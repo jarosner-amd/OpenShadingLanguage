@@ -24,6 +24,9 @@
 
 #include <llvm/MC/MCSubtargetInfo.h>
 #include <llvm/Target/TargetMachine.h>
+#if OSL_LLVM_VERSION >= 240
+#    include <llvm/TargetParser/AMDGPUTargetParser.h>
+#endif
 
 #if OSL_USE_OPTIX
 #    include <llvm/IR/Instructions.h>
@@ -2699,7 +2702,23 @@ BackendLLVM::link_amdgpu_shadeops(string_view arch)
     // Check what would otherwise make the link fail or the result wrong,
     // so that it is reported as an error for this group.
     const char* mismatch = nullptr;
-    if (shadeops->getTargetTriple() != module->getTargetTriple())
+#    if OSL_LLVM_VERSION >= 240
+    // From LLVM 24 clang writes the GPU model into the triple of the device
+    // shadeops ("amdgpu12.01-amd-amdhsa" for gfx1201), while the group
+    // module has the triple without a model. Compare them by meaning, as
+    // LLVM's own linker does, and give the group the more specific one.
+    // The model in the triple must also be the one this artifact is for.
+    bool triple_ok = shadeops->getTargetTriple().isCompatibleWith(
+                         module->getTargetTriple())
+                     && llvm::AMDGPU::isCPUValidForSubArch(
+                         shadeops->getTargetTriple().getSubArch(),
+                         llvm::StringRef(arch_str));
+    if (triple_ok)
+        module->setTargetTriple(shadeops->getTargetTriple());
+#    else
+    bool triple_ok = shadeops->getTargetTriple() == module->getTargetTriple();
+#    endif
+    if (!triple_ok)
         mismatch = "target triple";
     else if (shadeops->getDataLayout() != module->getDataLayout())
         mismatch = "data layout";

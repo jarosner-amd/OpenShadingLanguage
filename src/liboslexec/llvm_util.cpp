@@ -1557,8 +1557,16 @@ LLVM_Util::make_jit_execengine(std::string* err, TargetISA requestedISA,
     // faster). Since we call the option "jit_fma", we interpret that as
     // switching between Strict and Standard. We will need some other control
     // if we ever want full "Fast" mode.
+#if OSL_LLVM_VERSION < 240
     options.AllowFPOpFusion = jit_fma() ? llvm::FPOpFusion::Standard
                                         : llvm::FPOpFusion::Strict;
+#endif
+    // AllowFPOpFusion was removed from TargetOptions in LLVM 24; fusion now
+    // follows the contraction flags in the IR. With "jit_fma" off,
+    // detect_cpu_features() below still leaves the fma feature out of the
+    // target, so nothing is fused for targets up to AVX2. The AVX-512
+    // targets imply fma, so there LLVM 24 may fuse the llvm.fmuladd calls
+    // of the shadeops bitcode, which Strict used to prevent.
     // Unfortunately enabling UnsafeFPMath allows reciprocals, which we don't want for divides
     // To match results for existing unit tests we might need to disable UnsafeFPMath
     // TODO: investigate if reciprocals can be disabled by other means.
@@ -1584,15 +1592,22 @@ LLVM_Util::make_jit_execengine(std::string* err, TargetISA requestedISA,
     options.NoSignedZerosFPMath = false;
 #endif
     // We will not be setting up any exception handling for FP math
+#if OSL_LLVM_VERSION < 240
+    // Both were removed from TargetOptions in LLVM 24. The values we set
+    // were LLVM's defaults.
     options.NoTrappingFPMath = true;
     // We will NOT be changing rounding mode dynamically
     options.HonorSignDependentRoundingFPMathOption = false;
+#endif
 
     options.NoZerosInBSS          = false;
     options.GuaranteedTailCallOpt = false;
     options.FunctionSections      = true;
     options.UseInitArray          = false;
-    options.FloatABIType          = llvm::FloatABI::Default;
+#if OSL_LLVM_VERSION < 240
+    // Removed from TargetOptions in LLVM 24; Default was the default.
+    options.FloatABIType = llvm::FloatABI::Default;
+#endif
 #if OSL_LLVM_VERSION < 190
     options.RelaxELFRelocations = false;
 #endif
@@ -1838,7 +1853,10 @@ LLVM_Util::nvptx_target_machine()
     if (m_nvptx_target_machine == nullptr) {
         llvm::Triple ModuleTriple(module()->getTargetTriple());
         llvm::TargetOptions options;
+#if OSL_LLVM_VERSION < 240
+        // Removed from TargetOptions in LLVM 24.
         options.AllowFPOpFusion = llvm::FPOpFusion::Standard;
+#endif
         // N.B. 'Standard' only allow fusion of 'blessed' ops (currently just
         // fmuladd). To truly disable FMA and never fuse FP-ops, we need to
         // instead use llvm::FPOpFusion::Strict.
@@ -1853,9 +1871,14 @@ LLVM_Util::nvptx_target_machine()
         options.NoInfsFPMath = 1;
         options.NoNaNsFPMath = 1;
 #endif
+#if OSL_LLVM_VERSION < 240
         options.HonorSignDependentRoundingFPMathOption = 0;
-        options.FloatABIType          = llvm::FloatABI::Default;
-        options.AllowFPOpFusion       = llvm::FPOpFusion::Fast;
+        options.FloatABIType = llvm::FloatABI::Default;
+#endif
+#if OSL_LLVM_VERSION < 240
+        // Removed from TargetOptions in LLVM 24.
+        options.AllowFPOpFusion = llvm::FPOpFusion::Fast;
+#endif
         options.NoZerosInBSS          = 0;
         options.GuaranteedTailCallOpt = 0;
         options.UseInitArray          = 0;
@@ -4098,7 +4121,12 @@ LLVM_Util::op_alloca(llvm::Type* llvmtype, int n, const std::string& name,
     auto previousIP = m_builder->saveIP();
 
     llvm::BasicBlock* entry_block = &current_function()->getEntryBlock();
+#if OSL_LLVM_VERSION >= 240
+    // The overload with a block argument is deprecated in LLVM 24.
+    m_builder->SetInsertPoint(entry_block->begin());
+#else
     m_builder->SetInsertPoint(entry_block, entry_block->begin());
+#endif
 
     llvm::ConstantInt* numalloc  = (llvm::ConstantInt*)constant(n);
     llvm::AllocaInst* allocainst = builder().CreateAlloca(llvmtype, numalloc,
@@ -4126,7 +4154,10 @@ LLVM_Util::op_alloca(llvm::Type* llvmtype, int n, const std::string& name,
                                                                       0));
     }
 
+#if OSL_LLVM_VERSION < 240
+    // In LLVM 24 saveIP() returns a plain iterator.
     OSL_ASSERT(previousIP.isSet());
+#endif
     m_builder->restoreIP(previousIP);
 
     return result;
@@ -6615,7 +6646,9 @@ LLVM_Util::amdgpu_target_machine(string_view triple, string_view cpu,
     }
 
     llvm::TargetOptions options;
+#if OSL_LLVM_VERSION < 240
     options.AllowFPOpFusion = llvm::FPOpFusion::Fast;
+#endif
 
     delete cached;
     cached = llvm_target->createTargetMachine(
