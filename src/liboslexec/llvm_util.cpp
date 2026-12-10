@@ -6,6 +6,7 @@
 #include <cinttypes>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 
 #include <OpenImageIO/fmath.h>
@@ -1971,6 +1972,39 @@ LLVM_Util::InstallLazyFunctionCreator(void* (*P)(const std::string&))
 
 
 
+namespace {
+
+// During LLVM 24 development, llvm::PassBuilder and llvm::getInlineParams()
+// gained an LLVMContext parameter, and ModuleInlinerWrapperPass lost its
+// default constructor. Trees from before and after that change both report
+// version 24.0.0, so choose by what compiles, not by the version number.
+template<class PB = llvm::PassBuilder, class Ctx = llvm::LLVMContext>
+PB
+make_pass_builder(Ctx& ctx, llvm::TargetMachine* target_machine)
+{
+    if constexpr (std::is_constructible_v<PB, Ctx&, llvm::TargetMachine*>)
+        return PB(ctx, target_machine);
+    else
+        return PB(target_machine);
+}
+
+
+
+template<class Pass = llvm::ModuleInlinerWrapperPass,
+         class Ctx  = llvm::LLVMContext>
+Pass
+make_module_inliner(Ctx& ctx)
+{
+    if constexpr (std::is_default_constructible_v<Pass>)
+        return Pass();
+    else
+        return Pass(llvm::getInlineParams(ctx));
+}
+
+}  // namespace
+
+
+
 void
 LLVM_Util::setup_optimization_passes(int optlevel, bool target_host)
 {
@@ -1991,7 +2025,8 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
     llvm::TargetMachine* target_machine = (target_host)
                                               ? execengine()->getTargetMachine()
                                               : gpu_target_machine;
-    llvm::PassBuilder pass_builder(target_machine);
+    llvm::PassBuilder pass_builder      = make_pass_builder(context(),
+                                                            target_machine);
 
     if (target_host || gpu_target_machine) {
         llvm::Triple ModuleTriple(module()->getTargetTriple());
@@ -2069,7 +2104,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
         llvm::ModulePassManager& mpm = m_new_pass_manager->module_pass_manager;
 
         // The least we would want to do
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
         mpm.addPass(
             llvm::createModuleToFunctionPassAdaptor(llvm::SimplifyCFGPass()));
         mpm.addPass(llvm::GlobalDCEPass());
@@ -2079,7 +2114,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
         llvm::ModulePassManager& mpm = m_new_pass_manager->module_pass_manager;
 
 #if 0  // PRETTY_GOOD_KEEP_AS_REF
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
         mpm.addPass(
             llvm::createModuleToFunctionPassAdaptor(llvm::SimplifyCFGPass()));
         mpm.addPass(llvm::GlobalDCEPass());
@@ -2120,7 +2155,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
         mpm.addPass(llvm::GlobalDCEPass());
         mpm.addPass(llvm::ConstantMergePass());
 #else
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
         mpm.addPass(
             llvm::createModuleToFunctionPassAdaptor(llvm::SimplifyCFGPass()));
         mpm.addPass(llvm::GlobalDCEPass());
@@ -2269,7 +2304,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
         mpm.addPass(llvm::createModuleToPostOrderCGSCCPassAdaptor(
             llvm::PostOrderFunctionAttrsPass()));
         mpm.addPass(llvm::ReversePostOrderFunctionAttrsPass());
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
 
         {
             llvm::FunctionPassManager fpm;
@@ -2301,7 +2336,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
                 llvm::createModuleToFunctionPassAdaptor(std::move(fpm)));
         }
 
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
         mpm.addPass(llvm::IPSCCPPass());
         mpm.addPass(llvm::DeadArgumentEliminationPass());
 
@@ -2314,7 +2349,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
                 llvm::createModuleToFunctionPassAdaptor(std::move(fpm)));
         }
 
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
 
 #if OSL_LLVM_VERSION < 150
         mpm.addPass(llvm::createModuleToPostOrderCGSCCPassAdaptor(
@@ -2371,7 +2406,7 @@ LLVM_Util::setup_new_optimization_passes(int optlevel, bool target_host,
                 llvm::createModuleToFunctionPassAdaptor(std::move(fpm)));
         }
 
-        mpm.addPass(llvm::ModuleInlinerWrapperPass());
+        mpm.addPass(make_module_inliner(context()));
         mpm.addPass(llvm::createModuleToFunctionPassAdaptor(llvm::ADCEPass()));
         mpm.addPass(llvm::StripDeadPrototypesPass());
         mpm.addPass(llvm::GlobalDCEPass());
