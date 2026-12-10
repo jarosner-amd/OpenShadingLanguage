@@ -67,7 +67,12 @@ def main():
         problems.append("code object version is not " + cov)
 
     # Every definition must be built for this architecture: the inliner
-    # needs the group's functions and the shadeops to agree on it.
+    # needs the group's functions and the shadeops to agree on it. When the
+    # triple names the GPU model, later LLVM 24 clang writes no "target-cpu"
+    # attribute: a function without one is built for the triple's model.
+    allowed = {arch}
+    if sub and triple and triple.group(1) == expected[1]:
+        allowed.add("(none)")
     groups = dict(re.findall(r"^attributes #(\d+) = \{(.*)\}$", text, re.M))
     cpus = set()
     for line in re.findall(r"^define\b(.*)$", text, re.M):
@@ -77,7 +82,7 @@ def main():
             found.update(re.findall(r'"target-cpu"="([^"]*)"',
                                     groups.get(g, "")))
         cpus.update(found or {"(none)"})
-    if cpus != {arch}:
+    if not cpus or not cpus <= allowed:
         problems.append("target-cpu is %s, expected %s"
                         % (" ".join(sorted(cpus)), arch))
 
