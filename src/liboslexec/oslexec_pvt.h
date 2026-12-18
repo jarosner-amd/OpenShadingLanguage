@@ -683,6 +683,11 @@ public:
     ///
     TextureSystem* texturesys() const { return m_texturesys; }
 
+    /// Are shader groups compiled to run on a GPU device? OptiX is the
+    /// only GPU backend today, so this is the same as use_optix(). Use it
+    /// for checks that hold for any GPU device.
+    bool is_gpu_backend() const { return m_use_optix; }
+
     bool use_optix() const { return m_use_optix; }
     bool use_optix_cache() const { return m_use_optix_cache; }
     bool debug_nan() const { return m_debugnan; }

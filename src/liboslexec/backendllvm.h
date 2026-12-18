@@ -453,8 +453,8 @@ public:
     {
         if (typespec.is_closure_based())
             return TypeDesc(TypeDesc::PTR, typespec.arraylength());
-        else if (use_optix() && typespec.is_string_based()) {
-            // On the OptiX side, we use the uint64 hash to represent a string
+        else if (is_gpu_backend() && typespec.is_string_based()) {
+            // On the GPU side, we use the uint64 hash to represent a string
             return TypeDesc(TypeDesc::UINT64, typespec.arraylength());
         } else
             return typespec.simpletype();
@@ -528,6 +528,10 @@ public:
     {
         return m_const_map;
     }
+
+    /// Return whether we are compiling for a GPU device at all. See
+    /// ShadingSystemImpl::is_gpu_backend().
+    bool is_gpu_backend() const { return m_use_optix; }
 
     /// Return whether or not we are compiling for an OptiX-based renderer.
     bool use_optix() { return m_use_optix; }

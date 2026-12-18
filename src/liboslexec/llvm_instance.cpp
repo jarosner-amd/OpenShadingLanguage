@@ -909,7 +909,7 @@ BackendLLVM::llvm_assign_initial_value(const Symbol& sym, bool force)
                     // *userdata_initialized = status;
                     ll.op_store(ll.op_int_to_int8(status),
                                 userdata_initializedPtr);
-                    if (!use_optix() && shadingsys().m_statslevel != 0) {
+                    if (!is_gpu_backend() && shadingsys().m_statslevel != 0) {
                         // sg->context->incr_get_userdata_calls();
                         ll.call_function("osl_incr_get_userdata_calls",
                                          sg_void_ptr());
@@ -1894,10 +1894,10 @@ BackendLLVM::initialize_llvm_group()
     }
 
     // Set up optimization passes. Don't target the host if we're building
-    // for OptiX.
+    // for a GPU.
     ll.setup_optimization_passes(shadingsys().llvm_optimize(),
                                  shadingsys().llvm_target_host()
-                                     && !use_optix());
+                                     && !is_gpu_backend());
 
     // Clear the shaderglobals and groupdata types -- they will be
     // created on demand.
@@ -1910,8 +1910,8 @@ BackendLLVM::initialize_llvm_group()
 
     initialize_llvm_helper_function_map();
 
-    // Skipping this in the non-JIT OptiX case suppresses an LLVM warning
-    if (!use_optix())
+    // Skipping this in the non-JIT GPU case suppresses an LLVM warning
+    if (!is_gpu_backend())
         ll.InstallLazyFunctionCreator(helper_function_lookup);
 
     for (HelperFuncMap::iterator i = llvm_helper_function_map.begin(),
@@ -1945,8 +1945,8 @@ BackendLLVM::initialize_llvm_group()
                                              llvm_pass_type(rettype), params,
                                              varargs);
 
-        // Skipping this in the non-JIT OptiX case suppresses an LLVM warning
-        if (!use_optix())
+        // Skipping this in the non-JIT GPU case suppresses an LLVM warning
+        if (!is_gpu_backend())
             ll.add_function_mapping(f, (void*)i->second.function);
     }
 

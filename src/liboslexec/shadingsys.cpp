@@ -3763,7 +3763,7 @@ ShadingSystemImpl::ReParameter(ShaderGroup& group, string_view layername_,
         if (memcmp(group.interactive_arena_ptr() + offset, payload, size)) {
             memcpy(group.interactive_arena_ptr() + offset, payload,
                    type.size());
-            if (use_optix())
+            if (is_gpu_backend())
                 renderer()->copy_to_device(
                     group.device_interactive_arena().d_get() + offset, payload,
                     type.size());
