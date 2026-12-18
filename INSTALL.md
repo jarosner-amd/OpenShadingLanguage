@@ -196,11 +196,10 @@ testrender then uses the first AMD GPU whose architecture is in
 point (from `HIP_PATH` or `PATH`, or the libraries named by
 `OSL_HIP_RUNTIME_LIBRARY` and `OSL_HIPRTC_LIBRARY`), so testrender builds
 and runs without them otherwise. The CPU still traces the rays and
-evaluates the closures; each shader execution is one small GPU launch, so
-this is slow: about 250 microseconds per shader execution, almost all of it
-the latency of the round trip to the GPU (a 64x64 image with 2 samples per
-pixel takes about 35 seconds). Shading many points per launch would be much
-faster, but needs a change to testrender's path tracer, so it is not done.
+evaluates the closures. The shading calls are combined: each shader group
+runs the waiting calls of all render threads (up to 1024) in one GPU
+launch, and the importance table of the background and the displacement
+of the vertices are shaded in batches.
 `texture()` lookups use GPU textures, made from each file
 when a shader group is compiled, with mip levels added when the file has
 none. They filter like the GPU's texture units, not like OpenImageIO's
@@ -236,7 +235,10 @@ like), not `--userdata` from the command line. Not supported yet: the
 options `--userdata`, `--print`, `--entryoutput` and `--shadeimage`. With
 `-DOSL_TEST_AMDGPU_RUN=ON`, every test with an `AMDGPU` marker file in its
 testsuite folder also runs this way, as `<test>.amdgpu` and
-`<test>.amdgpu.opt`; they share the CPU's reference images.
+`<test>.amdgpu.opt`. They are compared with the reference files of the
+CPU tests; seven render tests also have a reference image made on an AMD
+GPU (`out-amdgpu-alt.exr`), mostly because the GPU filters textures
+differently.
 
 This needs LLVM 19 or newer with the AMDGPU target, and one of two builds:
 
@@ -265,18 +267,18 @@ To build the shadeops in, configure with:
 
 Built in: the math, noise and spline shadeops, matrices and named spaces,
 color functions, the printf, error and warning shims, the texture, trace and
-point cloud shadeops, the texture and trace option setters, closures, and
-messages between the layers of a group (`setmessage`, `getmessage`).
-Not built in yet: the string operations that need a string table
-(`opstring.cpp`), and `getattribute` and interpolated parameters
-(`osl_get_attribute`, `osl_bind_interpolated_param`). A renderer that
-names its own getter functions instead (`supports("build_attribute_getter")`
-and `"build_interpolated_getter"` in its `RendererServices`) can use both:
+point cloud shadeops, the texture and trace option setters, closures,
+messages between the layers of a group (`setmessage`, `getmessage`), and
+`getattribute` and interpolated parameters, which call the renderer's
+`rs_get_attribute` and `rs_get_userdata`. A renderer that names its own
+getter functions instead (`supports("build_attribute_getter")` and
+`"build_interpolated_getter"` in its `RendererServices`) can do that too:
 OSL declares each named function, returning `bool` with the arguments of
 the getter spec, and the renderer links it like the `rs_*` functions.
-A shader group that needs one of these does not compile for AMDGPU; the
-error names the missing operations. A renderer must not define OSL's own
-`osl_*` functions.
+Not built in yet: the string operations that need a string table
+(`opstring.cpp`). A shader group that needs one of these does not compile
+for AMDGPU; the error names the missing operations. A renderer must not
+define OSL's own `osl_*` functions.
 Messages are kept in the group's data (`llvm_groupdata_size` includes
 them), so their names must be known when the group is compiled: a message
 name, or a `getmessage` source, that is computed while shading is an error.
