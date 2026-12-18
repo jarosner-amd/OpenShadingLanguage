@@ -443,7 +443,9 @@ def runtest (command: str, outputs: list[str], failureok: int=0,
                     cmpcommand = oiiodiff (out, testfile, concat=False, silent=True)
                     # print ("cmpcommand = ", cmpcommand)
                     cmpresult = os.system (cmpcommand)
-                elif extension == ".txt" :
+                elif extension == ".txt" or extension == ".d" :
+                    # text (.d is a dependency file written by oslc -MD):
+                    # compare as text, so that line endings don't matter
                     cmpresult = text_diff (out, testfile, out + ".diff", filter_re=filter_re)
                 else :
                     # anything else

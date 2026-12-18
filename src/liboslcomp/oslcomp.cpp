@@ -618,16 +618,6 @@ OSLCompilerImpl::write_dependency_file(string_view filename)
                 continue;  // skip pseudo files
             if (dep == filename)
                 continue;  // skip this file, since we already put it first
-#if defined(_WIN32) && defined(OSL_CI)
-            // Special behavior for CI on Windows: remove the directory paths
-            // for the dependencies, or else it won't match the reference
-            // output.
-            using OIIO::Strutil::replace;
-            std::string cwd = replace(OIIO::Filesystem::current_path() + "/",
-                                      "/", "\\", true);
-            auto d          = replace(dep, "\\\\", "\\", true);
-            dep             = ustring(replace(d, cwd, ""));
-#endif
             OSL::print(depfile, " \\\n  {}", dep);
         }
         OSL::print(depfile, "\n");

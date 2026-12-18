@@ -289,6 +289,24 @@ OSL_NAMESPACE_END
 OSL_NAMESPACE_BEGIN
 namespace pvt {   // OSL::pvt
 
+// Does the clang preprocessor that we are linked against write the file
+// name of a line marker as an escaped C string literal, or as it is? That
+// differs between clang versions. Rather than guess from the version, find
+// out once: preprocess an empty buffer whose name is one backslash and look
+// at how the name comes back.
+static bool
+linemarker_names_escaped (OSLCompilerImpl* oslcompiler)
+{
+    static const bool escaped = [&]() {
+        std::string out;
+        oslcompiler->preprocess_buffer ("", "\\", "", {}, {}, out);
+        return out.find ("\"\\\\\"") != std::string::npos;
+    }();
+    return escaped;
+}
+
+
+
 void
 preprocess (const char *str, OSLCompilerImpl* oslcompiler, YYLTYPE* yyloc_param)
 {
@@ -349,18 +367,35 @@ preprocess (const char *str, OSLCompilerImpl* oslcompiler, YYLTYPE* yyloc_param)
         if (line > 0) {
             const char *f = strchr (str, '\"'); // " undo syntax highlight
             if (f) {
+                // If the clang preprocessor wrote the file name of this
+                // line marker as a C string literal (doubled backslashes
+                // in a Windows path, octal escapes in a UTF-8 name), undo
+                // that to get the real file name.
+                const bool escaped = linemarker_names_escaped (oslcompiler);
                 ++f;  // increment to past the quote
                 int len = 0;  // count of chars within quotes
-                while (f[len] && f[len] != '\"') // " undo syntax highlight
+                while (f[len] && f[len] != '\"') { // " undo syntax highlight
+                    if (escaped && f[len] == '\\' && f[len+1])
+                        ++len;  // skip an escaped char, it may be a quote
                     ++len;
+                }
                 std::string filename (f, len);
+                if (escaped)
+                    filename = OIIO::Strutil::unescape_chars (filename);
                 // Make it relative to the working directory, so error output
                 // isn't hugely cluttered (and also to make the preprocessor's
-                // error output match the standard cpp.
-                if (filename.find (oslcompiler->cwd()) == 0) {
-                    filename.erase (0, oslcompiler->cwd().size());
-                    if (filename.size() &&
-                        (filename[0] == '/' || filename[0] == '\\'))
+                // error output match the standard cpp. Do it only when the
+                // working directory is a whole leading part of the path,
+                // not when the path merely starts with the same characters
+                // (a sibling directory "/a/dir2" when we are in "/a/dir").
+                auto is_sep = [](char c) { return c == '/' || c == '\\'; };
+                const std::string cwd = oslcompiler->cwd();
+                size_t n = cwd.size();
+                if (n && filename.size() > n
+                    && filename.compare (0, n, cwd) == 0
+                    && (is_sep (filename[n]) || is_sep (cwd[n-1]))) {
+                    filename.erase (0, n);
+                    if (is_sep (filename[0]))
                         filename.erase (0, 1);
                 }
                 ustring ufilename(filename);
