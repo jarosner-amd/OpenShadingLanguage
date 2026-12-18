@@ -480,6 +480,7 @@ macro (osl_add_all_tests)
                 oso-excess-defaults
                 paramval-floatpromotion
                 pragma-nowarn
+                printf-longstring
                 printf-reg
                 printf-whole-array
                 raytype raytype-reg raytype-specialized regex-reg
