@@ -1,0 +1,7 @@
+Compiled test.osl -> test.oso
+
+Output Cout to out.tif
+ERROR: [RendererServices::texture] Image "{:d}.tif" does not exist. Also, it is not the name of an image format that OpenImageIO recognizes.
+Printing {:f}
+ERROR: Shader error [test]: Weird error: {:f}
+

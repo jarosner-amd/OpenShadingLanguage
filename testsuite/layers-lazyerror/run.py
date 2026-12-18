@@ -17,8 +17,8 @@
 # called and a warning should be issued about errors that were not optimized
 # away.
 
-command += "; echo 'lazyerror=1:' >> out.txt ; "
+command += "echo lazyerror=1:>> out.txt 2>&1 ;\n"
 command += testshade("-res 2 1 -options lazyerror=1,opt_warnings=1 -O2 -layer alayer a -layer blayer b")
-command += "; echo 'lazyerror=0:' >> out.txt ; "
+command += "echo lazyerror=0:>> out.txt 2>&1 ;\n"
 command += testshade("-res 2 1 -options lazyerror=0,opt_warnings=1 -O2 -layer alayer a -layer blayer b")
 

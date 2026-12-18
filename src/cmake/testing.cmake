@@ -92,6 +92,23 @@ macro (add_one_testsuite testname testsrcdir)
     # message ("Test -- env ${_tst_ENV} cmd ${_tst_COMMAND}")
     set_tests_properties (${testname} PROPERTIES ENVIRONMENT "${_tst_ENV}" )
 
+    # The example-* tests are stand-alone CMake projects that build against
+    # the installed OSL with find_package(OSL). Let them find the install of
+    # this build even when the caller did not export OSL_ROOT (CI and
+    # `make test` do). An OSL_ROOT set by the caller still takes precedence.
+    if (${testname} MATCHES "^example-")
+        set_property (TEST ${testname} APPEND PROPERTY
+                      ENVIRONMENT_MODIFICATION
+                      "CMAKE_PREFIX_PATH=path_list_append:${CMAKE_INSTALL_PREFIX}")
+        if (WIN32)
+            # Windows has no rpath: the example program finds the OSL DLLs
+            # through PATH.
+            set_property (TEST ${testname} APPEND PROPERTY
+                          ENVIRONMENT_MODIFICATION
+                          "PATH=path_list_append:${CMAKE_INSTALL_PREFIX}/bin")
+        endif ()
+    endif ()
+
     # Certain tests get special labels and other properties
     if (${testname} MATCHES "^render-")
         # Render tests are expensive and quite well internally multithreaded,

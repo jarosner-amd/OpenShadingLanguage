@@ -13,11 +13,15 @@
 # must still load and run.
 
 # Make the high-byte case from the valid shader, keeping non-ASCII bytes
-# out of the repo.
+# out of the repo. Convert CR LF line endings to LF first: a Windows
+# checkout may have them (git's core.autocrlf), and then the marker line
+# below would not be found and no byte would be inserted.
 with open("data/valid.oso", "rb") as f :
-    oso = f.read()
+    oso = f.read().replace(b"\r\n", b"\n")
 oso = oso.replace(b"shader valid", b"shader high_byte")
 oso = oso.replace(b"code ___main___\n", b"code ___main___\n\xe3\xdf}\n")
+# Fail loudly if the marker was not found, rather than testing a valid file.
+assert b"\xe3\xdf" in oso, "could not insert the bad bytes into valid.oso"
 with open("high_byte.oso", "wb") as f :
     f.write(oso)
 
