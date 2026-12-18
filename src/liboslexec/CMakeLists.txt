@@ -558,9 +558,20 @@ target_include_directories (${local_lib}  BEFORE PRIVATE ${OpenImageIO_INCLUDES}
 # Collect include paths and platform base flags for compile_to_dso() defaults
 get_target_property(_oiio_incs OpenImageIO::OpenImageIO INTERFACE_INCLUDE_DIRECTORIES)
 get_target_property(_imath_incs Imath::Imath INTERFACE_INCLUDE_DIRECTORIES)
+set(_cpp_link_libs "")
 if (MSVC)
-    set(_cpp_base_flags "/LD /O2 /std:c++17")
+    # /utf-8 is required by the OpenImageIO headers (fmt); /EHsc and /MD match
+    # how OSL itself is compiled.
+    set(_cpp_base_flags "/nologo /LD /O2 /std:c++17 /utf-8 /EHsc /MD")
     set(_I "/I ")
+    # A Windows DLL cannot leave symbols undefined to be resolved when it is
+    # loaded. The generated DSO must link the import libraries of the DLLs
+    # that define what it calls: the osl_* functions, and the OpenImageIO
+    # classes used in the generated code (ustring, texture options).
+    foreach (_lib ${local_lib} OpenImageIO::OpenImageIO
+                  OpenImageIO::OpenImageIO_Util)
+        string (APPEND _cpp_link_libs " $<TARGET_LINKER_FILE:${_lib}>")
+    endforeach ()
 elseif (APPLE)
     # -undefined dynamic_lookup: generated DSO resolves osl_* symbols from the
     # already-loaded liboslexec at dlopen time without needing an explicit -l.
@@ -595,7 +606,7 @@ target_compile_definitions (${local_lib}
         OSL_CUDA_VERSION="${CUDAToolkit_VERSION}"
         OSL_OPTIX_VERSION="${OPTIX_VERSION}"
         OSL_CPP_COMPILER_DEFAULT="${CMAKE_CXX_COMPILER}"
-        OSL_CPP_COMPILER_FLAGS_DEFAULT="${_cpp_base_flags} ${_cpp_inc_flags_str}"
+        OSL_CPP_COMPILER_FLAGS_DEFAULT="${_cpp_base_flags} ${_cpp_inc_flags_str}${_cpp_link_libs}"
     )
 if (partio_FOUND)
     target_link_libraries(${local_lib} PRIVATE partio::partio ZLIB::ZLIB)

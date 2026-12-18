@@ -52,6 +52,13 @@ BackendCpp::compile_to_dso(const std::string& cpp_path,
                                 shadingsys().cpp_compiler(),
                                 shadingsys().cpp_compiler_flags(), dso_path,
                                 cpp_path);
+#ifdef _WIN32
+    // On Windows the command is run by `cmd.exe /c`. When a command line
+    // starts with a quote, cmd.exe removes that first quote and the last
+    // quote on the line, which would break the quoted compiler path. Give it
+    // an outer pair of quotes to remove instead.
+    cmd = fmtformat("\"{}\"", cmd);
+#endif
     // Remove any stale DSO so its existence after the command is a reliable
     // success indicator (compilers don't write output on failure).
     OIIO::Filesystem::remove(dso_path);
@@ -157,7 +164,11 @@ BackendCpp::lang_function_qualifier()
 std::string
 BackendCpp::lang_linkage_prefix()
 {
-    return "extern \"C\"";
+    // OSL_DLL_EXPORT (from OSL/export.h, which osl_cpp_runtime.h includes)
+    // makes the entry points visible to load_dso(). A Windows DLL exports
+    // only the symbols that are marked. On other platforms it is the
+    // default visibility, which these symbols have anyway.
+    return "extern \"C\" OSL_DLL_EXPORT";
 }
 
 

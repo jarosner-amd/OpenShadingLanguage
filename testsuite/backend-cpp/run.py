@@ -50,18 +50,32 @@ command += testshade("--groupname edgevararray"
 # The DSO filename includes the group's unique id; this single-group testshade
 # run always assigns it id 1 (group-cpp-abimismatch_1).
 import platform, os, subprocess as _sp
+_windows = (platform.system() == "Windows")
 _dso_suffix = (".dylib" if platform.system() == "Darwin"
-               else ".dll" if platform.system() == "Windows" else ".so")
+               else ".dll" if _windows else ".so")
 _stub_src  = "wrong_abi_stub.cpp"
 _stub_dso  = "group-cpp-abimismatch_1" + _dso_suffix
+# A Windows DLL exports only the symbols marked dllexport, and the MSVC
+# compiler (cl) has its own command line syntax.
+_export = ('__declspec(dllexport)' if _windows
+           else '__attribute__((visibility("default")))')
 with open(_stub_src, "w") as _f:
-    _f.write('extern "C" __attribute__((visibility("default")))\n'
+    _f.write('extern "C" ' + _export + '\n'
              'int osl_cpp_abi_version() { return -999; }\n')
-_flags = "-shared -fPIC"
-if platform.system() == "Darwin":
-    _flags += " -dynamiclib -undefined dynamic_lookup"
-_sp.call("c++ " + _flags + " -o " + _stub_dso + " " + _stub_src, shell=True)
-command += ("OSL_CPP_SKIP_COMPILE=1 "
+if _windows:
+    _sp.call("cl /nologo /LD /Fe:" + _stub_dso + " " + _stub_src, shell=True)
+else:
+    _flags = "-shared -fPIC"
+    if platform.system() == "Darwin":
+        _flags += " -dynamiclib -undefined dynamic_lookup"
+    _sp.call("c++ " + _flags + " -o " + _stub_dso + " " + _stub_src,
+             shell=True)
+# Set the variable for this one command only. The Windows shell (cmd.exe) does
+# not understand the "VAR=value command" form of a POSIX shell. There must be
+# no space before the "&&": cmd.exe would make it part of the value.
+_skip_compile = ("set OSL_CPP_SKIP_COMPILE=1&& " if _windows
+                 else "OSL_CPP_SKIP_COMPILE=1 ")
+command += (_skip_compile
             + testshade("--groupname abimismatch"
                         + " --options debug_output_cpp=3,cpp_output_dir=."
                         + " -layer dl edge_dead"))
